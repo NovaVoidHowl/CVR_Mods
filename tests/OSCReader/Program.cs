@@ -22,9 +22,9 @@ OSCAvatarModule.OnIncomingFaceTrackingOSCParameter += (_, _) => late++;
 dynamic Face() => reader.NativeFaceTracking;
 var prefix = HarmonyLib.AccessTools.Method(typeof(OSCParameterDataReader), "HandleIncomingPrefix");
 var postfix = HarmonyLib.AccessTools.Method(typeof(OSCParameterDataReader), "HandleIncomingPostfix");
-object Capture()
+object Capture(string name = "JawOpen")
 {
-  object[] values = { new OscMessage(), null };
+  object[] values = { new OscMessage { Address = "/avatar/parameters/" + name }, null };
   prefix.Invoke(null, values);
   return values[1];
 }
@@ -72,7 +72,40 @@ reader.Dispose();
 #else
 Check(!OSCAvatarModule.Listening, "unsubscribed");
 #endif
+#if FIELD || INT_EVENT
+reader.Initialize();
+reader.Clear();
+reader.Configure(0, false, 128);
+var nested = Capture("group/JawOpen");
+OSCAvatarModule.Face(-17);
+var time = Face().lastUpdate.observedAt;
+Check(Face().lastUpdate.name == null, "unknown before postfix");
+postfix.Invoke(null, new[] { (object)true, nested });
+Check(Face().lastUpdate.name == "JawOpen" && Face().lastUpdate.id == -17, "exact segment");
+Check(Face().callbackCount == 1 && Face().lastUpdate.observedAt == time, "same callback");
+postfix.Invoke(null, new[] { (object)true, Capture("other/JawOpen") });
+OSCAvatarModule.Face(-17);
+Check(Face().lastUpdate.name == "JawOpen" && reader.RecentMessageCount == 0, "postfix first");
+Check(reader.KnownParameterCount == 0, "no animator evidence");
+postfix.Invoke(null, new[] { (object)true, Capture("Collision") });
+postfix.Invoke(null, new[] { (object)true, Capture() });
+Check(Face().lastUpdate.name == null, "collision stays ambiguous");
+reader.Clear();
+postfix.Invoke(null, new[] { (object)true, Capture() });
+reader.Clear();
+postfix.Invoke(null, new[] { (object)true, nested });
+OSCAvatarModule.Face(-17);
+Check(Face().lastUpdate.name == null, "no cross-avatar matches");
+#endif
 Console.WriteLine("OSC reader checks passed");
+
+namespace UnityEngine
+{
+  public static class Animator
+  {
+    public static int StringToHash(string name) => name is "JawOpen" or "Collision" ? -17 : 99;
+  }
+}
 
 namespace ABI_RC.Systems.OSC.Modules
 {
@@ -96,7 +129,7 @@ namespace ABI_RC.Systems.OSC.Modules
 #endif
     public static bool Listening => OnIncomingFaceTrackingOSCParameter != null;
 #if FIELD || INT_EVENT
-    public static void Face() => OnIncomingFaceTrackingOSCParameter?.Invoke(42, 1f);
+    public static void Face(int id = 42) => OnIncomingFaceTrackingOSCParameter?.Invoke(id, 1f);
 #elif ENUM_EVENT
     public static void Face() => OnIncomingFaceTrackingOSCParameter?.Invoke(ExpressionId.JawOpen, 1f);
 #else
@@ -111,7 +144,7 @@ namespace LucHeart.CoreOSC
 {
   public class OscMessage
   {
-    public string Address => "/avatar/parameters/JawOpen";
+    public string Address { get; set; }
     public object[] Arguments => new object[] { 1f };
   }
 }

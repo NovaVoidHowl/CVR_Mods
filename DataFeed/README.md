@@ -345,7 +345,12 @@ The following are example outputs from the mod's API endpoints
 Both REST and WebSocket include `nativeFaceTracking`. Its `subscribed` flag means DataFeed attached to
 `OSCAvatarModule.OnIncomingFaceTrackingOSCParameter`. DataFeed supports a writable static
 `Action<int, float>` field and static void events taking a string, enum or int followed by a float.
-For integer callbacks, `lastUpdate.id` is the raw ID and `name` is null. For strings and enums, `id` is null.
+For integer callbacks, `lastUpdate.id` keeps the signed ID. DataFeed hashes the exact final segment
+of accepted single-float OSC addresses with Unity's `Animator.StringToHash`. For example,
+`/avatar/parameters/face/JawOpen` gives `JawOpen`. Only one distinct matching name may fill
+`lastUpdate.name`. Unknown IDs and collisions give null. A later packet can fill or clear the name
+without changing the callback time or count. Avatar changes clear all matches.
+For strings and enums, `id` is null and the callback supplies the name.
 If subscription fails, report `reason`, `signature` and the CVR build. A missing member has no signature.
 For `subscriptionFailed`, check the MelonLoader warning for the exception. Animator diagnostics still work.
 

@@ -31,7 +31,8 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
     private string _faceSignature;
     private Delegate _faceHandler;
     private long _faceCount;
-    private object _lastFaceUpdate;
+    private readonly Dictionary<int, string> _faceNames = new Dictionary<int, string>();
+    private (string Name, int? Id, float Value, DateTime ObservedAt) _lastFaceUpdate;
     private int _avatarGeneration;
 
     public object NativeFaceTracking
@@ -39,11 +40,21 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
       get
       {
         lock (_stateLock)
+        {
+          var update = _lastFaceUpdate;
+          var name = update.Name;
+          if (update.Id.HasValue)
+            _faceNames.TryGetValue(update.Id.Value, out name);
           return new
           {
             subscribed = _faceHandler != null, reason = _faceReason, signature = _faceSignature,
-            callbackCount = _faceCount, lastUpdate = _lastFaceUpdate
+            callbackCount = _faceCount,
+            lastUpdate = _faceCount == 0 ? null : new
+            {
+              name, id = update.Id, value = update.Value, observedAt = update.ObservedAt
+            }
           };
+        }
       }
     }
     private bool _stateChanged;
@@ -175,11 +186,12 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
       lock (_stateLock)
       {
         _avatarGeneration++;
+        _faceNames.Clear();
         if (_parameters.Count == 0 && _recentMessages.Count == 0 && _faceCount == 0)
           return;
 
         _faceCount = 0;
-        _lastFaceUpdate = null;
+        _lastFaceUpdate = default;
         _parameters.Clear();
         _recentMessages.Clear();
         _stateChanged = true;
@@ -319,7 +331,7 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
 
         // The callback carries no packet ID. Never attach it to a raw message.
         int? id = parameter is int number ? number : (int?)null;
-        _lastFaceUpdate = new { name = id.HasValue ? null : parameter?.ToString(), id, value, observedAt = DateTime.UtcNow };
+        _lastFaceUpdate = (id.HasValue ? null : parameter?.ToString(), id, value, DateTime.UtcNow);
         _faceCount++;
         _stateChanged = true;
       }
@@ -405,6 +417,16 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
             )
           );
 
+          // The face callback can precede this postfix. Resolve names when reading the snapshot.
+          if (handledByCVR && capture.Arguments.Count == 1 && capture.Arguments[0] is float)
+          {
+            var name = capture.Address.Substring(capture.Address.LastIndexOf('/') + 1);
+            if (name.Length > 0)
+            {
+              var id = UnityEngine.Animator.StringToHash(name);
+              _faceNames[id] = _faceNames.TryGetValue(id, out var prior) && prior != name ? null : name;
+            }
+          }
           _dataFeedErrorOSCParameters = false;
           _stateChanged = true;
         }
