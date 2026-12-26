@@ -1,5 +1,7 @@
 using ABI_RC.Systems.OSC.Modules;
 using HarmonyLib;
+using System.Reflection;
+using System.Linq.Expressions;
 using LucHeart.CoreOSC;
 using uk.novavoidhowl.dev.cvrmods.DataFeed.Interfaces;
 using uk.novavoidhowl.dev.cvrmods.DataFeed.Models;
@@ -24,6 +26,37 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
 
     private HarmonyLib.Harmony _harmony;
     private bool _initialized;
+    private Action _unsubscribeFace;
+    private string _faceReason = "notInitialized";
+    private string _faceSignature;
+    private Delegate _faceHandler;
+    private long _faceCount;
+    private readonly Dictionary<int, string> _faceNames = new Dictionary<int, string>();
+    private (string Name, int? Id, float Value, DateTime ObservedAt) _lastFaceUpdate;
+    private int _avatarGeneration;
+
+    public object NativeFaceTracking
+    {
+      get
+      {
+        lock (_stateLock)
+        {
+          var update = _lastFaceUpdate;
+          var name = update.Name;
+          if (update.Id.HasValue)
+            _faceNames.TryGetValue(update.Id.Value, out name);
+          return new
+          {
+            subscribed = _faceHandler != null, reason = _faceReason, signature = _faceSignature,
+            callbackCount = _faceCount,
+            lastUpdate = _faceCount == 0 ? null : new
+            {
+              name, id = update.Id, value = update.Value, observedAt = update.ObservedAt
+            }
+          };
+        }
+      }
+    }
     private bool _stateChanged;
     private bool _dataFeedErrorOSCParameters;
     private int _recentMessageCapacity = 128;
@@ -103,6 +136,7 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
         }
 
         InstallHarmonyPatch();
+        SubscribeFaceTracking();
 
         _initialized = true;
       }
@@ -120,6 +154,20 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
         OSCAvatarModule.OnIncomingAvatarBoolOSCParameter -= OnIncomingAvatarBoolOSCParameter;
         OSCAvatarModule.OnIncomingAvatarNullOSCParameter -= OnIncomingAvatarNullOSCParameter;
 
+        if (_faceHandler != null)
+        {
+          try
+          {
+            _unsubscribeFace();
+          }
+          catch (Exception ex)
+          {
+            MelonLoader.MelonLogger.Warning($"OSC face tracking unsubscribe failed: {ex}");
+          }
+          _faceHandler = null;
+          _unsubscribeFace = null;
+        }
+        _faceReason = "disposed";
         _harmony?.UnpatchSelf();
         _harmony = null;
 
@@ -137,9 +185,13 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
     {
       lock (_stateLock)
       {
-        if (_parameters.Count == 0 && _recentMessages.Count == 0)
+        _avatarGeneration++;
+        _faceNames.Clear();
+        if (_parameters.Count == 0 && _recentMessages.Count == 0 && _faceCount == 0)
           return;
 
+        _faceCount = 0;
+        _lastFaceUpdate = default;
         _parameters.Clear();
         _recentMessages.Clear();
         _stateChanged = true;
@@ -201,6 +253,90 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
       RecordAppliedParameter(parameterName, "null", null);
     }
 
+    private void SubscribeFaceTracking()
+    {
+      const string name = "OnIncomingFaceTrackingOSCParameter";
+      const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+      var module = typeof(OSCAvatarModule);
+      _faceSignature = null;
+      try
+      {
+        // An event may have a private backing field. Always honor its accessors.
+        var evt = module.GetEvent(name, flags);
+        var field = evt == null ? module.GetField(name, flags) : null;
+        var invoke = evt?.EventHandlerType.GetMethod("Invoke");
+        var args = invoke?.GetParameters();
+        _faceSignature = evt != null ? $"event {module.FullName}.{name}: {invoke}"
+          : field != null ? $"field {module.FullName}.{name}: {field.FieldType}"
+          : module.GetMember(name, flags).FirstOrDefault()?.ToString();
+        if (field != null && field.IsStatic && !field.IsInitOnly && field.FieldType == typeof(Action<int, float>))
+        {
+          Action<int, float> callback = RecordFaceUpdate<int>;
+          var add = Expression.Parameter(typeof(bool));
+          var change = Expression.Lambda<Action<bool>>(
+            Expression.Call(typeof(OSCParameterDataReader), nameof(ChangeFaceField), null,
+              Expression.Field(null, field), Expression.Constant(callback), add), add).Compile();
+          _unsubscribeFace = () => change(false);
+          change(true);
+          _faceHandler = callback;
+        }
+        else if (invoke != null && invoke.ReturnType == typeof(void) && args.Length == 2
+          && (args[0].ParameterType == typeof(string) || args[0].ParameterType == typeof(int)
+            || args[0].ParameterType.IsEnum)
+          && args[1].ParameterType == typeof(float) && evt.GetAddMethod(true)?.IsStatic == true
+          && evt.GetRemoveMethod(true)?.IsStatic == true)
+        {
+          var method = typeof(OSCParameterDataReader)
+            .GetMethod(nameof(RecordFaceUpdate), BindingFlags.Instance | BindingFlags.NonPublic)
+            .MakeGenericMethod(args[0].ParameterType);
+          var handler = Delegate.CreateDelegate(evt.EventHandlerType, this, method);
+          _unsubscribeFace = () => evt.GetRemoveMethod(true).Invoke(null, new object[] { handler });
+          evt.GetAddMethod(true).Invoke(null, new object[] { handler });
+          _faceHandler = handler;
+        }
+        else
+        {
+          _faceReason = _faceSignature == null ? "memberMissing" : "unsupportedMember";
+          MelonLoader.MelonLogger.Warning($"Cannot observe {name}: {_faceReason} {_faceSignature}. Report CVR build.");
+          return;
+        }
+        _faceReason = null;
+        MelonLoader.MelonLogger.Msg($"Observing {_faceSignature}");
+      }
+      catch (Exception ex)
+      {
+        _faceReason = "subscriptionFailed";
+        MelonLoader.MelonLogger.Warning($"Cannot observe {name}: {_faceSignature}. Report CVR build and error: {ex}");
+      }
+    }
+
+    // Update the current invocation list atomically, including listeners added after ours.
+    private static void ChangeFaceField(ref Action<int, float> field, Action<int, float> callback, bool add)
+    {
+      Action<int, float> before, after;
+      do
+      {
+        before = System.Threading.Volatile.Read(ref field);
+        after = add ? before + callback : before - callback;
+      }
+      while (!ReferenceEquals(System.Threading.Interlocked.CompareExchange(ref field, after, before), before));
+    }
+
+    private void RecordFaceUpdate<T>(T parameter, float value)
+    {
+      lock (_stateLock)
+      {
+        if (!_initialized || _faceHandler == null)
+          return;
+
+        // The callback carries no packet ID. Never attach it to a raw message.
+        int? id = parameter is int number ? number : (int?)null;
+        _lastFaceUpdate = (id.HasValue ? null : parameter?.ToString(), id, value, DateTime.UtcNow);
+        _faceCount++;
+        _stateChanged = true;
+      }
+    }
+
     private void InstallHarmonyPatch()
     {
       var original = AccessTools.Method(
@@ -232,7 +368,14 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
       if (!packet.Address.StartsWith(ParametersAddressPrefix, StringComparison.OrdinalIgnoreCase))
         return;
 
+      OSCParameterDataReader reader;
+      lock (ActiveReaderLock)
+        reader = _activeReader;
+      if (reader == null)
+        return;
+
       __state = new OSCParameterMessageCapture(
+        System.Threading.Volatile.Read(ref reader._avatarGeneration),
         packet.Address,
         packet.Address.Substring(ParametersAddressPrefix.Length),
         packet.Arguments ?? new object[0],
@@ -258,6 +401,8 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
     {
       lock (_stateLock)
       {
+        if (capture.Generation != _avatarGeneration)
+          return;
         try
         {
           AddRecentMessage(
@@ -272,6 +417,16 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
             )
           );
 
+          // The face callback can precede this postfix. Resolve names when reading the snapshot.
+          if (handledByCVR && capture.Arguments.Count == 1 && capture.Arguments[0] is float)
+          {
+            var name = capture.Address.Substring(capture.Address.LastIndexOf('/') + 1);
+            if (name.Length > 0)
+            {
+              var id = UnityEngine.Animator.StringToHash(name);
+              _faceNames[id] = _faceNames.TryGetValue(id, out var prior) && prior != name ? null : name;
+            }
+          }
           _dataFeedErrorOSCParameters = false;
           _stateChanged = true;
         }
@@ -335,7 +490,8 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
       for (var i = _recentMessages.Count - 1; i >= 0; i--)
       {
         var message = _recentMessages[i];
-        if (message.AppliedToAvatar)
+        var age = DateTime.UtcNow - message.ReceivedAt;
+        if (!message.HandledByCVR || message.AppliedToAvatar || age < TimeSpan.Zero || age > TimeSpan.FromSeconds(1))
           continue;
 
         if (!string.Equals(message.ParameterName, parameterName, StringComparison.Ordinal))
@@ -369,7 +525,7 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
         case "int":
           return argument is int intValue && value is int appliedInt && intValue == appliedInt;
         case "float":
-          return argument is float floatValue && value is float appliedFloat && Math.Abs(floatValue - appliedFloat) < 0.0001f;
+          return argument is float floatValue && value is float appliedFloat && floatValue == appliedFloat;
         case "null":
           return argument == null && value == null;
         default:
@@ -478,18 +634,21 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
     private class OSCParameterMessageCapture
     {
       public OSCParameterMessageCapture(
+        int generation,
         string address,
         string parameterName,
         IReadOnlyList<object> arguments,
         DateTime receivedAt
       )
       {
+        Generation = generation;
         Address = address;
         ParameterName = parameterName;
         Arguments = arguments.ToList();
         ReceivedAt = receivedAt;
       }
 
+      public int Generation { get; }
       public string Address { get; }
       public string ParameterName { get; }
       public IReadOnlyList<object> Arguments { get; }
