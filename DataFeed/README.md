@@ -103,6 +103,7 @@ the REST and WebSocket APIs expose richer structured data for external tools.
 | `connectedOscClients`        |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
 | `oscClients`                 |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
 | `knownParameterCount`        |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
+| `nativeFaceTracking`         |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
 | `recentMessageCount`         |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
 | `parameters`                 |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
 | `recentMessages`             |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
@@ -338,6 +339,34 @@ The following are example outputs from the mod's API endpoints
 > `handledByCVR` means CVR accepted the OSC address and argument shape; `appliedToAvatar` confirms a matching current
 > avatar parameter was updated.
 > OSC parameter diagnostic state is cleared when the local avatar changes.
+
+#### Native face tracking
+
+Both REST and WebSocket include `nativeFaceTracking`. Its `subscribed` flag means DataFeed attached to
+`OSCAvatarModule.OnIncomingFaceTrackingOSCParameter`. Supported static events return void and take a string
+or enum followed by a float. For other builds, check the MelonLoader warning for the signature and report
+it with the CVR build. Animator diagnostics still work without this event.
+
+`callbackCount` counts event calls since avatar load. `lastUpdate` is null until the first call, then holds
+`name`, `value` and UTC `observedAt`. This snapshot works even with raw history disabled.
+[CVR routes face floats through the avatar endpoint](https://docs.chilloutvr.net/chilloutvr/game/osc/#face-tracking).
+A callback proves only that CVR emitted the event. It cannot prove expression recognition, visible movement
+or an animator write. It has no packet ID, so DataFeed never matches it to raw history.
+Only animator events populate `parameters` and `knownParameterCount`. Raw `appliedToAvatar` correlation requires
+an accepted message with the same name, type and value within one second. Identical repeats are ambiguous.
+
+1. Pause other senders. Check `subscribed` on both transports.
+2. Send float 1 to `/avatar/parameters/JawOpen` on UDP 9010. Check the count and last value.
+3. Send floats 0 then 1 to `/avatar/parameters/TongueOut`. Read after each send. Compare movement separately.
+4. Send an unknown float name. Even if CVR emits a face callback, it alone must never mark the message applied.
+5. Stop sending and change avatars. Check for zero callbacks and null last update before repeating.
+
+Run the isolated reader checks with .NET 8 from the repository root:
+
+```sh
+dotnet run --project tests/OSCReader
+dotnet run --project tests/OSCReader -p:DefineConstants=UNSUPPORTED
+```
 
 ### WebSocket Endpoints
 

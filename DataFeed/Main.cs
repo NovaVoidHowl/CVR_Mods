@@ -42,6 +42,7 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed
 
     #region Avatar Data
     private string currentAvatarId;
+    private int _avatarLoadGeneration;
     public string CurrentAvatarId => currentAvatarId;
     private AvatarAbiApiInfo currentAvatarDetails;
     public AvatarAbiApiInfo CurrentAvatarDetails => currentAvatarDetails;
@@ -412,6 +413,14 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed
 
     private async void OnAvatarLoaded(CVRAvatar avatar)
     {
+      int generation;
+      lock (_stateLock)
+      {
+        generation = ++_avatarLoadGeneration;
+        _oscParameterReader.Clear();
+        currentAvatarId = null;
+        currentAvatarDetails = null;
+      }
       if (avatar?.gameObject == null)
         return;
 
@@ -425,6 +434,7 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed
       }
 
       string avatarId = assetInfo.objectId;
+      currentAvatarId = avatarId;
       AvatarAbiApiInfo avatarDetails = null;
 
       // Fetch avatar details from ABI API outside of lock
@@ -439,9 +449,9 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed
 
       lock (_stateLock)
       {
-        currentAvatarId = avatarId;
+        if (generation != _avatarLoadGeneration)
+          return;
         currentAvatarDetails = avatarDetails;
-        _oscParameterReader.Clear();
 
         UpdateDataFeed();
         PrintCurrentDataFeedValues();
@@ -593,6 +603,7 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed
         oscRunning = OSCReader.OSCRunning,
         currentAvatarId = CurrentAvatarId,
         knownParameterCount = OSCParameterReader.KnownParameterCount,
+        nativeFaceTracking = OSCParameterReader.NativeFaceTracking,
         recentMessageCount = OSCParameterReader.RecentMessageCount,
         parameters = OSCParameterReader.Parameters,
         recentMessages = OSCParameterReader.RecentMessages,

@@ -20,6 +20,8 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Interfaces
 
     int RecentMessageCount { get; }
 
+    object NativeFaceTracking { get; }
+
     bool DataFeedErrorOSCParameters { get; }
   }
 }
