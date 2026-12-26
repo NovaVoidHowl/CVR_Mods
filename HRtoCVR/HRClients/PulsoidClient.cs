@@ -5,7 +5,7 @@ using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
 using MelonLoader;
-using Valve.Newtonsoft.Json;
+using Newtonsoft.Json;
 using System.Timers;
 
 namespace uk.novavoidhowl.dev.cvrmods.HRtoCVR.HRClients
@@ -47,19 +47,17 @@ namespace uk.novavoidhowl.dev.cvrmods.HRtoCVR.HRClients
 
       try
       {
-        // Check if the Valve.Newtonsoft.Json library is loaded/available, note test is meant to be an unused variable
-#pragma warning disable S1481
-        var test = Valve.Newtonsoft.Json.JsonConvert.SerializeObject(new { test = "test" });
-#pragma warning restore S1481
+        // Exercise serialization to verify the game-provided library can load.
+        _ = JsonConvert.SerializeObject(new { test = "test" });
         if (!noOKLog)
         {
-          MelonLogger.Msg("Valve.Newtonsoft.Json library loaded successfully.");
+          MelonLogger.Msg("Newtonsoft.Json library loaded successfully.");
         }
         return Task.FromResult(true);
       }
       catch (Exception ex)
       {
-        MelonLogger.Error($"Error loading Valve.Newtonsoft.Json library: {ex.Message}");
+        MelonLogger.Error($"Error loading Newtonsoft.Json library: {ex.Message}");
         MelonLogger.Error($"Exception Type: {ex.GetType().FullName}");
         MelonLogger.Error($"Stack Trace: {ex.StackTrace}");
         return Task.FromResult(false);

@@ -1,7 +1,5 @@
+using ABI_RC.Core.Networking.Crier;
 using ABI_RC.Systems.Communications;
-using ABI_RC.Systems.Communications.Networking;
-using System.Diagnostics.CodeAnalysis;
-using System.Reflection;
 using uk.novavoidhowl.dev.cvrmods.DataFeed.Interfaces;
 
 namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
@@ -18,11 +16,6 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
     public string VoiceConnectionState => _voiceConnectionState;
     public bool DataFeedErrorComms => _dataFeedErrorComms;
 
-    [SuppressMessage(
-      "SonarQube",
-      "csharpsquid:S3011",
-      Justification = "Mod requires access to internal game state for data feed functionality"
-    )]
     public bool UpdateCommsState()
     {
       var stateChanged = false;
@@ -55,31 +48,7 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
         _voiceConnectionState = currentVoiceConnectionState;
 
         // Update Voice Comms Ping
-        var currentVoiceCommsPing = 0;
-        if (currentIsVoiceConnected)
-        {
-          try
-          {
-            // Access the internal Client property using reflection
-            // This is safe in a mod context - we need access to internal game state
-            // to provide voice communications data to external applications
-            var managerType = typeof(Comms_Manager);
-            var clientProperty = managerType.GetProperty("Client", BindingFlags.NonPublic | BindingFlags.Instance);
-
-            if (clientProperty != null)
-            {
-              var commsClient = clientProperty.GetValue(commsManager);
-              if (commsClient is Comms_Client client)
-              {
-                currentVoiceCommsPing = client.Ping;
-              }
-            }
-          }
-          catch
-          {
-            currentVoiceCommsPing = 0;
-          }
-        }
+        var currentVoiceCommsPing = currentIsVoiceConnected ? CrierConnection.Instance?.Ping ?? 0 : 0;
 
         stateChanged |= _voiceCommsPing != currentVoiceCommsPing;
         _voiceCommsPing = currentVoiceCommsPing;

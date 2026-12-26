@@ -25,6 +25,9 @@ The following booleans are exposed so that you can react to the current state of
 
 - dataFeedErrorBBCC - true if the mod is unable to read the BetterBetterCharacterController data set
 - dataFeedErrorMetaPort - true if the mod is unable to read the MetaPort data set
+- dataFeedErrorOSC - true if the mod is unable to read the native OSC state
+- oscEnabled - true if CVR's native OSC setting is enabled
+- oscRunning - true if CVR's native OSC server is currently running
 - dataFeedDisabled - set to true if the whole mod or the avatar parameter output settings are disabled, other wise false
 - dataFeedAPIDisabled - false if the mod's API is enabled, true if the API is disabled or the whole mod is disabled
 
@@ -41,6 +44,9 @@ NOTE: if the `dataFeedDisabled` is true you should disregard the values passed b
 |           API Enable            | Turns on/off the websocket and REST API endpoints                        |
 |          REST API Port          | The REST API endpoint port on your system                                |
 |       Websocket API Port        | The websocket API endpoint port on your system                           |
+| OSC Parameter Recent Message Capacity | Maximum recent OSC avatar parameter messages retained for diagnostics |
+| OSC Parameter Verbose Arguments | Enables full argument values for OSC avatar parameter diagnostics         |
+| OSC Parameter Argument String Limit | Maximum string length when verbose OSC argument output is disabled    |
 
 ### API Key
 
@@ -69,6 +75,59 @@ the MellonLoader preferences file in the `DataFeed` section
 > [!TIP]
 >
 > You can find the MellonLoader preferences file under your ChilloutVR install folder in `/UserData/MelonPreferences.cfg`
+
+### Data Availability
+
+The same data is not exposed everywhere. Avatar parameters are limited to simple booleans for avatar controllers, while
+the REST and WebSocket APIs expose richer structured data for external tools.
+
+| Data                         | Avatar Parameter | REST Endpoint        | WebSocket Endpoint   |
+| :--------------------------- | :--------------: | :------------------- | :------------------- |
+| `flyingAllowed`              |       Yes        | `/api/v1/parameters` | `/api/v1/parameters` |
+| `propsAllowed`               |       Yes        | `/api/v1/parameters` | `/api/v1/parameters` |
+| `portalsAllowed`             |       Yes        | `/api/v1/parameters` | `/api/v1/parameters` |
+| `nameplatesEnabled`          |       Yes        | `/api/v1/parameters` | `/api/v1/parameters` |
+| `dataFeedErrorBBCC`          |       Yes        | `/api/v1/parameters` | `/api/v1/parameters` |
+| `dataFeedErrorMetaPort`      |       Yes        | `/api/v1/parameters` | `/api/v1/parameters` |
+| `dataFeedDisabled`           |       Yes        | `/api/v1/parameters` | `/api/v1/parameters` |
+| `dataFeedAPIDisabled`        |       Yes        | No                   | `/api/v1/parameters` |
+| `oscEnabled`                 |       Yes        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `oscRunning`                 |       Yes        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `dataFeedErrorOSC`           |       Yes        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `oscVerboseLogging`          |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `inboundAddress`             |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `inboundPort`                |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `outboundAddress`            |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `outboundPort`               |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `oscQueryServiceName`        |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `connectedOscClients`        |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `oscClients`                 |        No        | `/api/v1/osc`        | `/api/v1/osc`        |
+| `knownParameterCount`        |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
+| `nativeFaceTracking`         |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
+| `recentMessageCount`         |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
+| `parameters`                 |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
+| `recentMessages`             |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
+| `dataFeedErrorOSCParameters` |        No        | `/api/v1/osc-parameters` | `/api/v1/osc-parameters` |
+| `currentInstanceId`          |        No        | `/api/v1/instance`   | `/api/v1/instance`   |
+| `currentInstanceName`        |        No        | `/api/v1/instance`   | `/api/v1/instance`   |
+| `currentWorldId`             |        No        | `/api/v1/instance`, `/api/v1/world` | `/api/v1/instance`, `/api/v1/world` |
+| `currentInstancePrivacy`     |        No        | `/api/v1/instance`   | `/api/v1/instance`   |
+| `worldDetails`               |        No        | `/api/v1/instance`, `/api/v1/world` | `/api/v1/instance`, `/api/v1/world` |
+| `currentAvatarId`            |        No        | `/api/v1/avatar`     | `/api/v1/avatar`     |
+| `avatarDetails`              |        No        | `/api/v1/avatar`     | `/api/v1/avatar`     |
+| `detailsAvailable`           |        No        | `/api/v1/instance`, `/api/v1/avatar`, `/api/v1/world` | `/api/v1/instance`, `/api/v1/avatar`, `/api/v1/world` |
+| `currentPing`                |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `isConnected`                |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `connectionState`            |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `dataFeedErrorNetworkManager` |       No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `currentFPS`                 |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `voiceCommsPing`             |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `isVoiceConnected`           |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `voiceConnectionState`       |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+| `dataFeedErrorComms`         |        No        | `/api/v1/realtime`   | `/api/v1/realtime`   |
+
+At present, `dataFeedAPIDisabled` is available as an avatar parameter and on the parameters WebSocket payload, but is
+not included in the REST `/api/v1/parameters` payload.
 
 ### Example API output
 
@@ -167,8 +226,153 @@ The following are example outputs from the mod's API endpoints
   "connectionState": "Connected",
   "dataFeedErrorNetworkManager": false,
   "currentFPS": 60,
-  "voiceCommsPing": 15
+  "voiceCommsPing": 15,
+  "isVoiceConnected": true,
+  "voiceConnectionState": "Connected",
+  "dataFeedErrorComms": false
 }
+```
+
+#### OSC (`/api/v1/osc`)
+
+```json
+{
+  "oscEnabled": true,
+  "oscRunning": true,
+  "oscVerboseLogging": false,
+  "inboundAddress": "0.0.0.0",
+  "inboundPort": 9000,
+  "outboundAddress": "127.0.0.1",
+  "outboundPort": 9001,
+  "oscQueryServiceName": "ChilloutVR-GameClient-ABC123",
+  "connectedOscClients": 1,
+  "oscClients": [
+    {
+      "serviceId": "example-client",
+      "oscAddress": "127.0.0.1",
+      "oscPort": 9002,
+      "httpAddress": "127.0.0.1",
+      "httpPort": 12345,
+      "hasAvatarModule": true,
+      "hasInputModule": false,
+      "hasChatBoxModule": true
+    }
+  ],
+  "dataFeedErrorOSC": false
+}
+```
+
+> [!NOTE]
+>
+> `connectedOscClients` and `oscClients` only include clients discovered through OSCQuery.
+> Plain OSC-only tools may still send to or receive from CVR without appearing in the client list.
+
+#### OSC Parameters (`/api/v1/osc-parameters`)
+
+```json
+{
+  "oscEnabled": true,
+  "oscRunning": true,
+  "currentAvatarId": "avtr-example",
+  "knownParameterCount": 2,
+  "recentMessageCount": 2,
+  "parameters": [
+    {
+      "name": "HeartRate",
+      "address": "/avatar/parameters/HeartRate",
+      "valueType": "float",
+      "lastValue": 82.0,
+      "lastReceivedAt": "2026-05-16T14:20:12.533Z",
+      "receivedCount": 42,
+      "appliedToAvatar": true
+    },
+    {
+      "name": "ToggleThing",
+      "address": "/avatar/parameters/ToggleThing",
+      "valueType": "bool",
+      "lastValue": true,
+      "lastReceivedAt": "2026-05-16T14:20:14.120Z",
+      "receivedCount": 3,
+      "appliedToAvatar": true
+    }
+  ],
+  "recentMessages": [
+    {
+      "address": "/avatar/parameters/HeartRate",
+      "parameterName": "HeartRate",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "valueType": "float",
+          "value": 82.0
+        }
+      ],
+      "receivedAt": "2026-05-16T14:20:12.520Z",
+      "handledByCVR": true,
+      "appliedToAvatar": true,
+      "reason": "Applied to current avatar"
+    },
+    {
+      "address": "/avatar/parameters/BadName",
+      "parameterName": "BadName",
+      "argumentCount": 1,
+      "arguments": [
+        {
+          "valueType": "int",
+          "value": 1
+        }
+      ],
+      "receivedAt": "2026-05-16T14:20:15.000Z",
+      "handledByCVR": true,
+      "appliedToAvatar": false,
+      "reason": "Accepted by CVR avatar OSC handler; avatar application not confirmed"
+    }
+  ],
+  "dataFeedErrorOSCParameters": false
+}
+```
+
+> [!NOTE]
+>
+> `parameters` records OSC avatar parameter values after CVR applies them to the current avatar.
+> `recentMessages` records raw `/avatar/parameters/...` messages that reached CVR's avatar OSC handler.
+> `handledByCVR` means CVR accepted the OSC address and argument shape; `appliedToAvatar` confirms a matching current
+> avatar parameter was updated.
+> OSC parameter diagnostic state is cleared when the local avatar changes.
+
+#### Native face tracking
+
+Both REST and WebSocket include `nativeFaceTracking`. Its `subscribed` flag means DataFeed attached to
+`OSCAvatarModule.OnIncomingFaceTrackingOSCParameter`. DataFeed supports a writable static
+`Action<int, float>` field and static void events taking a string, enum or int followed by a float.
+For integer callbacks, `lastUpdate.id` keeps the signed ID. DataFeed hashes the exact final segment
+of accepted single-float OSC addresses with Unity's `Animator.StringToHash`. For example,
+`/avatar/parameters/face/JawOpen` gives `JawOpen`. Only one distinct matching name may fill
+`lastUpdate.name`. Unknown IDs and collisions give null. A later packet can fill or clear the name
+without changing the callback time or count. Avatar changes clear all matches.
+For strings and enums, `id` is null and the callback supplies the name.
+If subscription fails, report `reason`, `signature` and the CVR build. A missing member has no signature.
+For `subscriptionFailed`, check the MelonLoader warning for the exception. Animator diagnostics still work.
+
+`callbackCount` counts event calls since avatar load. `lastUpdate` is null until the first call, then holds
+`name`, `value` and UTC `observedAt`. This snapshot works even with raw history disabled.
+[CVR routes face floats through the avatar endpoint](https://docs.chilloutvr.net/chilloutvr/game/osc/#face-tracking).
+A callback proves only that CVR emitted the event. It cannot prove expression recognition, visible movement
+or an animator write. It has no packet ID, so DataFeed never matches it to raw history.
+Only animator events populate `parameters` and `knownParameterCount`. Raw `appliedToAvatar` correlation requires
+an accepted message with the same name, type and value within one second. Identical repeats are ambiguous.
+
+1. Pause other senders. Check `subscribed` on both transports.
+2. Send float 1 to `/avatar/parameters/JawOpen` on UDP 9010. Check the count and last value.
+3. Send floats 0 then 1 to `/avatar/parameters/TongueOut`. Read after each send. Compare movement separately.
+4. Send an unknown float name. Even if CVR emits a face callback, it alone must never mark the message applied.
+5. Stop sending and change avatars. Check for zero callbacks and null last update before repeating.
+
+Run the isolated reader checks with .NET 8 from the repository root:
+
+```sh
+dotnet run --project tests/OSCReader
+dotnet run --project tests/OSCReader -p:DefineConstants=UNSUPPORTED
 ```
 
 ### WebSocket Endpoints
@@ -180,6 +384,8 @@ The WebSocket API provides several endpoints for different types of data:
 - `/api/v1/avatar` - Current avatar information (updated when switching avatars)
 - `/api/v1/world` - Current world details from ChilloutVR API (updated when switching worlds)
 - `/api/v1/realtime` - Real-time data updates (ping, FPS, connection status)
+- `/api/v1/osc` - Native ChilloutVR OSC status, ports, and OSCQuery-discovered client summaries
+- `/api/v1/osc-parameters` - OSC avatar parameter receive/apply diagnostics
 
 > [!TIP]
 >
@@ -198,7 +404,10 @@ REST realtime endpoint:
   "connectionState": "Connected",
   "dataFeedErrorNetworkManager": false,
   "currentFPS": 60,
-  "voiceCommsPing": 15
+  "voiceCommsPing": 15,
+  "isVoiceConnected": true,
+  "voiceConnectionState": "Connected",
+  "dataFeedErrorComms": false
 }
 ```
 
@@ -209,7 +418,10 @@ Where:
 - `connectionState`: String representation of the connection state (e.g., "Connected", "Disconnected", "Connecting")
 - `dataFeedErrorNetworkManager`: Boolean indicating if there was an error reading NetworkManager data
 - `currentFPS`: Current frames per second of the game
-- `voiceCommsPing`: Voice communications latency in milliseconds (currently returns 0)
+- `voiceCommsPing`: Voice communications latency in milliseconds, or 0 when unavailable
+- `isVoiceConnected`: Boolean indicating if connected to voice communications
+- `voiceConnectionState`: String representation of the voice communications connection state
+- `dataFeedErrorComms`: Boolean indicating if there was an error reading voice communications data
 
 ## Example Usage: OBS Overlay
 
