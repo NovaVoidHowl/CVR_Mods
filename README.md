@@ -89,12 +89,12 @@ feel free to leave bug reports or feature requests!
 
 ## Mods List
 
-| Mod name | More Info                       | State | Latest Version Git | Latest Version CVRMG | Description                                                                            |
-| -------- | ------------------------------- | :---: | :----------------: | :------------------: | -------------------------------------------------------------------------------------- |
-| DataFeed | [README.md](DataFeed/README.md) | Ready |       0.13.0        |        0.9.5         | Exposes certain interface values as Avatar parameters and over REST and Websocket APIs |
-| HRtoCVR  | [README.md](HRtoCVR/README.md)  | Ready |       0.1.21       |        0.1.20        | Provides Heart Rate values as avatar animator parameters                               |
-| OSCLaunchArgsFix | [README.md](OSCLaunchArgsFix/README.md) | Ready | 0.1.0 | N/A | Fixes CVR native OSC `--osc-listener-port` and `--osc-sender-port` launch arguments. |
-| THtoCVR  | [README.md](THtoCVR/README.md)  | Ready |       0.1.2        |        0.1.1         | Temperature and/or humidity sensor info to avatar animator parameters.                 |
+| Mod name         | More Info                               | State | Latest Version Git | Latest Version CVRMG | Description
+| ---------------- | --------------------------------------- | :---: | :----------------: | :------------------: | -----------
+| DataFeed         | [README.md](DataFeed/README.md)         | Ready |       0.13.0       |        0.9.5         | Exposes certain interface values as Avatar parameters and over REST and Websocket APIs
+| HRtoCVR          | [README.md](HRtoCVR/README.md)          | Ready |       0.1.21       |        0.1.20        | Provides Heart Rate values as avatar animator parameters
+| OSCLaunchArgsFix | [README.md](OSCLaunchArgsFix/README.md) | Ready |       0.1.0        |         N/A          | Fixes CVR native OSC `--osc-listener-port` and `--osc-sender-port` launch arguments.
+| THtoCVR          | [README.md](THtoCVR/README.md)          | Ready |       0.1.2        |        0.1.1         | Temperature and/or humidity sensor info to avatar animator parameters.
 
 ---
 
