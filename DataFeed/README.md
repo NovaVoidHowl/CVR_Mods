@@ -343,9 +343,11 @@ The following are example outputs from the mod's API endpoints
 #### Native face tracking
 
 Both REST and WebSocket include `nativeFaceTracking`. Its `subscribed` flag means DataFeed attached to
-`OSCAvatarModule.OnIncomingFaceTrackingOSCParameter`. Supported static events return void and take a string
-or enum followed by a float. For other builds, check the MelonLoader warning for the signature and report
-it with the CVR build. Animator diagnostics still work without this event.
+`OSCAvatarModule.OnIncomingFaceTrackingOSCParameter`. DataFeed supports a writable static
+`Action<int, float>` field and static void events taking a string, enum or int followed by a float.
+For integer callbacks, `lastUpdate.id` is the raw ID and `name` is null. For strings and enums, `id` is null.
+If subscription fails, report `reason`, `signature` and the CVR build. A missing member has no signature.
+For `subscriptionFailed`, check the MelonLoader warning for the exception. Animator diagnostics still work.
 
 `callbackCount` counts event calls since avatar load. `lastUpdate` is null until the first call, then holds
 `name`, `value` and UTC `observedAt`. This snapshot works even with raw history disabled.

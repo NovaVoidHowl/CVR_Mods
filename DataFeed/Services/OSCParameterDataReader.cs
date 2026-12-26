@@ -1,6 +1,7 @@
 using ABI_RC.Systems.OSC.Modules;
 using HarmonyLib;
 using System.Reflection;
+using System.Linq.Expressions;
 using LucHeart.CoreOSC;
 using uk.novavoidhowl.dev.cvrmods.DataFeed.Interfaces;
 using uk.novavoidhowl.dev.cvrmods.DataFeed.Models;
@@ -25,7 +26,9 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
 
     private HarmonyLib.Harmony _harmony;
     private bool _initialized;
-    private EventInfo _faceEvent;
+    private Action _unsubscribeFace;
+    private string _faceReason = "notInitialized";
+    private string _faceSignature;
     private Delegate _faceHandler;
     private long _faceCount;
     private object _lastFaceUpdate;
@@ -36,7 +39,11 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
       get
       {
         lock (_stateLock)
-          return new { subscribed = _faceHandler != null, callbackCount = _faceCount, lastUpdate = _lastFaceUpdate };
+          return new
+          {
+            subscribed = _faceHandler != null, reason = _faceReason, signature = _faceSignature,
+            callbackCount = _faceCount, lastUpdate = _lastFaceUpdate
+          };
       }
     }
     private bool _stateChanged;
@@ -140,14 +147,16 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
         {
           try
           {
-            _faceEvent.GetRemoveMethod(true).Invoke(null, new object[] { _faceHandler });
+            _unsubscribeFace();
           }
           catch (Exception ex)
           {
             MelonLoader.MelonLogger.Warning($"OSC face tracking unsubscribe failed: {ex}");
           }
           _faceHandler = null;
+          _unsubscribeFace = null;
         }
+        _faceReason = "disposed";
         _harmony?.UnpatchSelf();
         _harmony = null;
 
@@ -235,35 +244,70 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
     private void SubscribeFaceTracking()
     {
       const string name = "OnIncomingFaceTrackingOSCParameter";
-      const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static;
+      const BindingFlags flags = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
       var module = typeof(OSCAvatarModule);
-      string signature = "missing";
+      _faceSignature = null;
       try
       {
-        _faceEvent = module.GetEvent(name, flags);
-        var invoke = _faceEvent?.EventHandlerType.GetMethod("Invoke");
+        // An event may have a private backing field. Always honor its accessors.
+        var evt = module.GetEvent(name, flags);
+        var field = evt == null ? module.GetField(name, flags) : null;
+        var invoke = evt?.EventHandlerType.GetMethod("Invoke");
         var args = invoke?.GetParameters();
-        signature = invoke?.ToString() ?? module.GetMember(name, flags).FirstOrDefault()?.ToString() ?? "missing";
-        if (invoke == null || invoke.ReturnType != typeof(void) || args.Length != 2
-          || (args[0].ParameterType != typeof(string) && !args[0].ParameterType.IsEnum)
-          || args[1].ParameterType != typeof(float) || _faceEvent.GetRemoveMethod(true) == null)
+        _faceSignature = evt != null ? $"event {module.FullName}.{name}: {invoke}"
+          : field != null ? $"field {module.FullName}.{name}: {field.FieldType}"
+          : module.GetMember(name, flags).FirstOrDefault()?.ToString();
+        if (field != null && field.IsStatic && !field.IsInitOnly && field.FieldType == typeof(Action<int, float>))
         {
-          MelonLoader.MelonLogger.Warning($"Unsupported OSC event {name}: {signature}. Report this line and CVR build.");
+          Action<int, float> callback = RecordFaceUpdate<int>;
+          var add = Expression.Parameter(typeof(bool));
+          var change = Expression.Lambda<Action<bool>>(
+            Expression.Call(typeof(OSCParameterDataReader), nameof(ChangeFaceField), null,
+              Expression.Field(null, field), Expression.Constant(callback), add), add).Compile();
+          _unsubscribeFace = () => change(false);
+          change(true);
+          _faceHandler = callback;
+        }
+        else if (invoke != null && invoke.ReturnType == typeof(void) && args.Length == 2
+          && (args[0].ParameterType == typeof(string) || args[0].ParameterType == typeof(int)
+            || args[0].ParameterType.IsEnum)
+          && args[1].ParameterType == typeof(float) && evt.GetAddMethod(true)?.IsStatic == true
+          && evt.GetRemoveMethod(true)?.IsStatic == true)
+        {
+          var method = typeof(OSCParameterDataReader)
+            .GetMethod(nameof(RecordFaceUpdate), BindingFlags.Instance | BindingFlags.NonPublic)
+            .MakeGenericMethod(args[0].ParameterType);
+          var handler = Delegate.CreateDelegate(evt.EventHandlerType, this, method);
+          _unsubscribeFace = () => evt.GetRemoveMethod(true).Invoke(null, new object[] { handler });
+          evt.GetAddMethod(true).Invoke(null, new object[] { handler });
+          _faceHandler = handler;
+        }
+        else
+        {
+          _faceReason = _faceSignature == null ? "memberMissing" : "unsupportedMember";
+          MelonLoader.MelonLogger.Warning($"Cannot observe {name}: {_faceReason} {_faceSignature}. Report CVR build.");
           return;
         }
-
-        var method = typeof(OSCParameterDataReader)
-          .GetMethod(nameof(RecordFaceUpdate), BindingFlags.Instance | BindingFlags.NonPublic)
-          .MakeGenericMethod(args[0].ParameterType);
-        var handler = Delegate.CreateDelegate(_faceEvent.EventHandlerType, this, method);
-        _faceEvent.GetAddMethod(true).Invoke(null, new object[] { handler });
-        _faceHandler = handler;
-        MelonLoader.MelonLogger.Msg($"Observing {name}: {signature}");
+        _faceReason = null;
+        MelonLoader.MelonLogger.Msg($"Observing {_faceSignature}");
       }
       catch (Exception ex)
       {
-        MelonLoader.MelonLogger.Warning($"Cannot observe {name}: {signature}. Report CVR build and error: {ex}");
+        _faceReason = "subscriptionFailed";
+        MelonLoader.MelonLogger.Warning($"Cannot observe {name}: {_faceSignature}. Report CVR build and error: {ex}");
       }
+    }
+
+    // Update the current invocation list atomically, including listeners added after ours.
+    private static void ChangeFaceField(ref Action<int, float> field, Action<int, float> callback, bool add)
+    {
+      Action<int, float> before, after;
+      do
+      {
+        before = System.Threading.Volatile.Read(ref field);
+        after = add ? before + callback : before - callback;
+      }
+      while (!ReferenceEquals(System.Threading.Interlocked.CompareExchange(ref field, after, before), before));
     }
 
     private void RecordFaceUpdate<T>(T parameter, float value)
@@ -274,7 +318,8 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
           return;
 
         // The callback carries no packet ID. Never attach it to a raw message.
-        _lastFaceUpdate = new { name = parameter?.ToString(), value, observedAt = DateTime.UtcNow };
+        int? id = parameter is int number ? number : (int?)null;
+        _lastFaceUpdate = new { name = id.HasValue ? null : parameter?.ToString(), id, value, observedAt = DateTime.UtcNow };
         _faceCount++;
         _stateChanged = true;
       }
