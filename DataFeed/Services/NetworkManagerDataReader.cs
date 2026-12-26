@@ -1,13 +1,16 @@
-using ABI_RC.Core.Networking;
-using DarkRift;
-using DarkRift.Client;
+using ABI_RC.Core.Networking.Garrison;
+using GameCommon.Client;
+using HarmonyLib;
+using System.Reflection;
 using uk.novavoidhowl.dev.cvrmods.DataFeed.Interfaces;
-using UnityEngine;
 
 namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
 {
   public class NetworkManagerDataReader : INetworkManagerDataReader
   {
+    // The public Garrison API exposes a boolean, so read the client state to keep reporting "Connecting".
+    private static readonly FieldInfo ClientField = AccessTools.Field(typeof(GarrisonConnection), "_client");
+
     private int _gameNetworkPing;
     private bool _isConnected;
     private string _connectionState;
@@ -20,79 +23,54 @@ namespace uk.novavoidhowl.dev.cvrmods.DataFeed.Services
 
     public bool UpdateNetworkManagerState()
     {
-      var stateChanged = false;
-      var networkManager = NetworkManager.Instance;
+      var connection = GarrisonConnection.Instance;
+      var connectionState = "Unknown";
+      var isConnected = false;
+      var ping = 0;
+      var hasError = connection == null;
 
-      if (networkManager?.GameNetwork == null)
+      if (connection != null)
       {
-        stateChanged |= !_dataFeedErrorNetworkManager;
-        _dataFeedErrorNetworkManager = true;
-        _isConnected = false;
-        _connectionState = "Unknown";
-        _gameNetworkPing = 0;
-        return stateChanged;
-      }
-
-      try
-      {
-        // Check if GameNetwork.Client is available (more reliable than just ConnectionState)
-        var gameNetwork = networkManager.GameNetwork;
-        var gameNetworkClient = gameNetwork?.Client;
-
-        if (gameNetworkClient == null)
+        try
         {
-          // No client means definitely not connected
-          stateChanged |= _isConnected;
-          _isConnected = false;
-          stateChanged |= _connectionState != "Disconnected";
-          _connectionState = "Disconnected";
-          stateChanged |= _gameNetworkPing != 0;
-          _gameNetworkPing = 0;
-        }
-        else
-        {
-          // Update connection state
-          var currentConnectionState = gameNetwork.ConnectionState;
-          var currentConnectionStateString = currentConnectionState.ToString();
-          var currentIsConnected = currentConnectionStateString == "Connected";
-
-          stateChanged |= _connectionState != currentConnectionStateString;
-          _connectionState = currentConnectionStateString;
-          stateChanged |= _isConnected != currentIsConnected;
-          _isConnected = currentIsConnected;
-
-          // Update ping - only get it if we're actually connected
-          var currentPing = 0;
-          if (currentIsConnected)
+          isConnected = connection.IsConnected();
+          connectionState = isConnected ? "Connected" : GetDisconnectedState(connection);
+          if (isConnected)
           {
-            try
-            {
-              currentPing = networkManager.GameNetworkPing;
-            }
-            catch
-            {
-              currentPing = 0;
-            }
+            var roundTripTime = connection.Ping.GetValueOrDefault();
+            ping = (int)Math.Min(roundTripTime, int.MaxValue);
           }
-
-          stateChanged |= _gameNetworkPing != currentPing;
-          _gameNetworkPing = currentPing;
         }
+        catch (System.Exception)
+        {
+          hasError = true;
+          isConnected = false;
+          connectionState = "Error";
+        }
+      }
 
-        // Clear error flag if we successfully read data
-        stateChanged |= _dataFeedErrorNetworkManager;
-        _dataFeedErrorNetworkManager = false;
-      }
-      catch (System.Exception)
-      {
-        stateChanged |= !_dataFeedErrorNetworkManager;
-        _dataFeedErrorNetworkManager = true;
-        _isConnected = false;
-        _connectionState = "Error";
-        _gameNetworkPing = 0;
-      }
+      var stateChanged =
+        _dataFeedErrorNetworkManager != hasError
+        || _isConnected != isConnected
+        || _connectionState != connectionState
+        || _gameNetworkPing != ping;
+
+      _dataFeedErrorNetworkManager = hasError;
+      _isConnected = isConnected;
+      _connectionState = connectionState;
+      _gameNetworkPing = ping;
 
       return stateChanged;
+    }
+
+    private static string GetDisconnectedState(GarrisonConnection connection)
+    {
+      var client = ClientField?.GetValue(connection) as GarrisonClient;
+      return client?.State switch
+      {
+        ClientState.Connecting or ClientState.Authenticating or ClientState.Waiting => "Connecting",
+        _ => "Disconnected",
+      };
     }
   }
 }

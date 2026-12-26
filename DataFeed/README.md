@@ -382,7 +382,7 @@ Where:
 - `connectionState`: String representation of the connection state (e.g., "Connected", "Disconnected", "Connecting")
 - `dataFeedErrorNetworkManager`: Boolean indicating if there was an error reading NetworkManager data
 - `currentFPS`: Current frames per second of the game
-- `voiceCommsPing`: Voice communications latency in milliseconds (currently returns 0)
+- `voiceCommsPing`: Voice communications latency in milliseconds, or 0 when unavailable
 - `isVoiceConnected`: Boolean indicating if connected to voice communications
 - `voiceConnectionState`: String representation of the voice communications connection state
 - `dataFeedErrorComms`: Boolean indicating if there was an error reading voice communications data
