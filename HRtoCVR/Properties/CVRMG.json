@@ -2,19 +2,24 @@
   "_id": 240,
   "name": "HRtoCVR",
   "modversion": "0.1.21",
-  "gameversion": "2026.5.1 2026-12-26 15:50:22",
+  "gameversion": "2026.5.1",
   "loaderversion": "v0.7.0",
   "modtype": "Mod",
   "author": "NovaVoidHowl",
-  "description": "This mod provides Heart Rate values as avatar animator parameters, please see source link for more information.",
+  "description": "Provides heart rate data through ChilloutVR avatar animator parameters. Supports Pulsoid, text file input and simulated heart rate data. Includes BPM, individual digits, normalised heart rate, estimated heartbeat and connection status.\nSee the source link for available parameters and configuration.",
   "searchtags": [
     "animator",
     "parameter",
-    "heart rate"
+    "heart rate",
+    "heartrate",
+    "heartbeat",
+    "BPM",
+    "Pulsoid",
+    "heart rate monitor"
   ],
   "requirements": [],
-  "downloadlink": "https://github.com/NovaVoidHowl/CVR_Mods/releases/download/r7/HRtoCVR.dll",
+  "downloadlink": "https://github.com/NovaVoidHowl/CVR_Mods/releases/download/r8/HRtoCVR.dll",
   "sourcelink": "https://github.com/NovaVoidHowl/CVR_Mods/tree/main/HRtoCVR",
-  "changelog": "Updated for CVR 2025r181 compatibility",
+  "changelog": " - Updated for CVR 2026.5.1\n - Switched to ChilloutVR's bundled Newtonsoft.Json assembly",
   "embedcolor": "FFBC00"
 }

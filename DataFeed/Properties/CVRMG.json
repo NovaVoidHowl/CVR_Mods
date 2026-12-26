@@ -2,21 +2,26 @@
   "_id": 227,
   "name": "DataFeed",
   "modversion": "0.13.0",
-  "gameversion": "2026.5.1 2026-12-26 15:50:22",
+  "gameversion": "2026.5.1",
   "loaderversion": "v0.7.0",
   "modtype": "Mod",
   "author": "NovaVoidHowl",
-  "description": "This mod provides a Data Feed of additional parameters from ChilloutVR to avatars via animator and also via localhost REST/Websocket API\nPlease see source link for more information ",
+  "description": "Exposes additional ChilloutVR data through avatar animator parameters and local REST and WebSocket APIs. Includes avatar, world and instance information, OSC parameter monitoring and native face tracking diagnostics.\nSee the source link for available parameters, API endpoints and configuration.",
   "searchtags": [
     "animator",
     "parameter",
     "API",
     "REST",
-    "Websocket"
+    "WebSocket",
+    "OSC",
+    "face tracking",
+    "diagnostics",
+    "OBS",
+    "overlay"
   ],
   "requirements": [],
-  "downloadlink": "https://github.com/NovaVoidHowl/CVR_Mods/releases/download/r7/DataFeed.dll",
+  "downloadlink": "https://github.com/NovaVoidHowl/CVR_Mods/releases/download/r8/DataFeed.dll",
   "sourcelink": "https://github.com/NovaVoidHowl/CVR_Mods/tree/main/DataFeed",
-  "changelog": " - Updated for CVR 2025r181 API changes\n - Fixed browser overlay CORS/connection issues\n - Added multi-host binding (localhost, 127.0.0.1, IPv6)\n - Fixed missing avatar/world metadata (authors, tags, file sizes)",
+  "changelog": " - Updated for CVR 2026.5.1\n - Added OSC diagnostics through REST and WebSocket APIs\n - Added OSC parameter tracking and recent message history\n - Added native face tracking diagnostics and parameter name resolution\n - Added separate tracking of received and applied avatar parameters\n - Migrated to CVR's ENet networking\n - Prevented parameter writes before the avatar animator is ready\n - Restricted WebSocket connections to localhost for improved security\n - Removed System.Web dependency",
   "embedcolor": "FFBC00"
 }
