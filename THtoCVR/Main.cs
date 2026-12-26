@@ -11,7 +11,7 @@ using ABI.CCK.Components;
 using ABI_RC.Systems.Movement;
 using MelonLoader;
 using Microsoft.CSharp.RuntimeBinder;
-using Valve.Newtonsoft.Json;
+using Newtonsoft.Json;
 
 namespace uk.novavoidhowl.dev.cvrmods.THtoCVR
 {
